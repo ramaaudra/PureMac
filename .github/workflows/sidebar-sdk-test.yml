@@ -1,0 +1,88 @@
+name: Sidebar SDK test DMG
+
+on:
+  push:
+    branches: [ci/sidebar-sdk-26-dmg]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'ramaaudra/PureMac'
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Select release toolchain
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.0.1.app
+          xcodebuild -version
+          test "$(xcrun --sdk macosx --show-sdk-version)" = 26.0
+          sw_vers
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen create-dmg xcbeautify
+          xcodegen generate
+
+      - name: Run app unit tests
+        run: |
+          xcodebuild -project PureMac.xcodeproj \
+            -scheme PureMac \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath build-tests \
+            CODE_SIGNING_ALLOWED=NO test | xcbeautify
+
+      - name: Archive universal app
+        run: |
+          xcodebuild -project PureMac.xcodeproj \
+            -scheme PureMac \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -archivePath build/PureMac.xcarchive \
+            ARCHS='arm64 x86_64' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO archive | xcbeautify
+
+      - name: Verify SDK and deployment target
+        run: |
+          binary='build/PureMac.xcarchive/Products/Applications/PureMac.app/Contents/MacOS/PureMac'
+          lipo -verify_arch arm64 x86_64 "$binary"
+          for arch in arm64 x86_64; do
+            metadata=$(xcrun vtool -arch "$arch" -show-build "$binary")
+            printf '%s\n' "$metadata"
+            grep -Eq '^[[:space:]]*minos 13\.0$' <<< "$metadata"
+            grep -Eq '^[[:space:]]*sdk 26\.0$' <<< "$metadata"
+          done
+
+      - name: Package test DMG
+        run: |
+          source='build/PureMac.xcarchive/Products/Applications'
+          app="$source/PureMac.app"
+          dmg='build/PureMac-sdk26-test.dmg'
+          codesign --force --sign - --entitlements PureMac/PureMac.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          create-dmg --skip-jenkins --volname 'PureMac SDK 26 Test' \
+            --app-drop-link 400 180 "$dmg" "$source"
+          hdiutil verify "$dmg"
+          cd build
+          shasum -a 256 PureMac-sdk26-test.dmg > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PureMac-sdk26-test-dmg
+          path: |
+            build/PureMac-sdk26-test.dmg
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
