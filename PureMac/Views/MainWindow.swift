@@ -143,40 +143,34 @@ struct MainWindow: View {
     }
 
     private var sidebar: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    collapsibleSectionHeader("Care", isExpanded: $careExpanded)
-                    if careExpanded {
-                        navRow(.cleaning(.smartScan), badge: dashboardBadge)
-                        navRow(.protection)
-                        navRow(.performance)
-                        navRow(.appleFeatures)
-                    }
-
-                    collapsibleSectionHeader("Applications", isExpanded: $applicationsExpanded)
-                    if applicationsExpanded {
-                        navRow(.apps, badge: appState.installedApps.isEmpty ? nil : appState.installedApps.count.formatted())
-                        navRow(.appUpdates)
-                        navRow(.orphans, badge: appState.orphanedFiles.isEmpty ? nil : appState.orphanedFiles.count.formatted())
-                    }
-
-                    collapsibleSectionHeader("Tools", isExpanded: $toolsExpanded)
-                    if toolsExpanded {
-                        navRow(.spaceExplorer, badge: spaceExplorer.isScanning ? String(localized: "Scanning") : nil)
-                        navRow(.duplicates, badge: duplicateFinder.state == .scanning ? String(localized: "Scanning") : nil)
-                        navRow(.similarPhotos, badge: similarPhotos.isScanning ? String(localized: "Scanning") : nil)
-                        cleanupGroup("Cleanup", symbol: "trash", categories: Self.cleanupCategories, expanded: $cleanupExpanded)
-                        cleanupGroup("Developer Cleanup", symbol: "wrench.and.screwdriver", categories: Self.advancedCategories, expanded: $advancedToolsExpanded)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                collapsibleSectionHeader("Care", isExpanded: $careExpanded)
+                if careExpanded {
+                    navRow(.cleaning(.smartScan), badge: dashboardBadge)
+                    navRow(.protection)
+                    navRow(.performance)
+                    navRow(.appleFeatures)
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 10)
+
+                collapsibleSectionHeader("Applications", isExpanded: $applicationsExpanded)
+                if applicationsExpanded {
+                    navRow(.apps, badge: appState.installedApps.isEmpty ? nil : appState.installedApps.count.formatted())
+                    navRow(.appUpdates)
+                    navRow(.orphans, badge: appState.orphanedFiles.isEmpty ? nil : appState.orphanedFiles.count.formatted())
+                }
+
+                collapsibleSectionHeader("Tools", isExpanded: $toolsExpanded)
+                if toolsExpanded {
+                    navRow(.spaceExplorer, badge: spaceExplorer.isScanning ? String(localized: "Scanning") : nil)
+                    navRow(.duplicates, badge: duplicateFinder.state == .scanning ? String(localized: "Scanning") : nil)
+                    navRow(.similarPhotos, badge: similarPhotos.isScanning ? String(localized: "Scanning") : nil)
+                    cleanupGroup("Cleanup", symbol: "trash", categories: Self.cleanupCategories, expanded: $cleanupExpanded)
+                    cleanupGroup("Developer Cleanup", symbol: "wrench.and.screwdriver", categories: Self.advancedCategories, expanded: $advancedToolsExpanded)
+                }
             }
-            .onChange(of: navigation.current) { section in
-                guard section != .settings else { return }
-                DispatchQueue.main.async { proxy.scrollTo(section) }
-            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
         }
         .navigationTitle("PureMac")
         .onChange(of: selectedSection) { section in
@@ -294,7 +288,7 @@ struct MainWindow: View {
         .accessibilityValue(Text(verbatim: badge ?? ""))
         .accessibilityIdentifier("sidebar.\(section.tool.id)")
         .accessibilityAddTraits(selectedSection == section ? .isSelected : [])
-        .id(section)
+        .tag(section)
     }
 
     private func sections(includingCollapsed: Bool) -> [AppSection] {
