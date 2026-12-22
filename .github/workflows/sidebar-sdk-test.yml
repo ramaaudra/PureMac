@@ -29,18 +29,11 @@ jobs:
           sw_vers
 
       - name: Generate Xcode project
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           brew install xcodegen create-dmg xcbeautify
           xcodegen generate
-
-      - name: Run app unit tests
-        run: |
-          xcodebuild -project PureMac.xcodeproj \
-            -scheme PureMac \
-            -configuration Debug \
-            -destination 'platform=macOS' \
-            -derivedDataPath build-tests \
-            CODE_SIGNING_ALLOWED=NO test | xcbeautify
 
       - name: Archive universal app
         run: |
@@ -86,3 +79,22 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+      - name: Run app unit tests
+        id: tests
+        run: |
+          xcodebuild -project PureMac.xcodeproj \
+            -scheme PureMac \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath build-tests \
+            -resultBundlePath build-tests/PureMacTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO test | xcbeautify
+
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.tests.conclusion == 'failure'
+        with:
+          name: PureMac-sdk26-test-results
+          path: build-tests/PureMacTests.xcresult
+          if-no-files-found: warn
+          retention-days: 14
