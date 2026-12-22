@@ -49,8 +49,9 @@ jobs:
       - name: Verify SDK and deployment target
         run: |
           binary='build/PureMac.xcarchive/Products/Applications/PureMac.app/Contents/MacOS/PureMac'
-          lipo -verify_arch arm64 x86_64 "$binary"
+          architectures=$(lipo -archs "$binary")
           for arch in arm64 x86_64; do
+            grep -qw "$arch" <<< "$architectures"
             metadata=$(xcrun vtool -arch "$arch" -show-build "$binary")
             printf '%s\n' "$metadata"
             grep -Eq '^[[:space:]]*minos 13\.0$' <<< "$metadata"
